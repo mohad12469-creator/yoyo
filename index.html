@@ -1,0 +1,110 @@
+import cv2
+import numpy as np
+import random
+import math
+
+# Video settings
+INPUT = "input.mp4"
+OUTPUT = "golden_roses.mp4"
+
+cap = cv2.VideoCapture(INPUT)
+
+fps = 30
+width = 576
+height = 1024
+
+fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+out = cv2.VideoWriter(OUTPUT, fourcc, fps, (width, height))
+
+# Golden particles
+particles = []
+
+for i in range(180):
+    particles.append({
+        "x": random.randint(0, width),
+        "y": random.randint(0, height),
+        "speed": random.uniform(0.5, 2.5),
+        "size": random.randint(1, 3),
+        "alpha": random.uniform(0.3, 1.0)
+    })
+
+frame_number = 0
+
+while True:
+    ret, frame = cap.read()
+
+    if not ret:
+        break
+
+    # Crop bouquet area
+    bouquet = frame[0:700, 65:576]
+
+    # Resize
+    bouquet = cv2.resize(bouquet, (576, 780))
+
+    # Black cinematic background
+    canvas = np.zeros((height, width, 3), dtype=np.uint8)
+
+    canvas[120:900, :] = bouquet
+
+    # Glow layer
+    glow = np.zeros_like(canvas)
+
+    # Animate golden particles
+    for p in particles:
+        p["y"] -= p["speed"]
+
+        if p["y"] < 0:
+            p["y"] = height
+            p["x"] = random.randint(0, width)
+
+        x = int(p["x"])
+        y = int(p["y"])
+
+        cv2.circle(
+            glow,
+            (x, y),
+            p["size"] * 3,
+            (0, 120, 255),
+            -1
+        )
+
+        cv2.circle(
+            canvas,
+            (x, y),
+            p["size"],
+            (0, 190, 255),
+            -1
+        )
+
+    # Soft golden glow
+    glow = cv2.GaussianBlur(glow, (0, 0), 12)
+
+    canvas = cv2.addWeighted(
+        canvas, 1.0,
+        glow, 0.35, 0
+    )
+
+    # Small cinematic sparkle
+    if frame_number % 8 == 0:
+        x = random.randint(50, width - 50)
+        y = random.randint(100, 850)
+
+        cv2.circle(
+            canvas,
+            (x, y),
+            5,
+            (0, 220, 255),
+            -1
+        )
+
+    # Save frame
+    out.write(canvas)
+
+    frame_number += 1
+
+cap.release()
+out.release()
+
+print("Video created successfully!")
+print("Saved as:", OUTPUT)
